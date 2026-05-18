@@ -1,0 +1,326 @@
+import { NORMALIZATION } from './config.js'
+
+const CSS = `
+#ui-toggle {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  width: 26px;
+  height: 26px;
+  background: rgba(10, 14, 18, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(180, 195, 210, 0.18);
+  border-radius: 50%;
+  color: rgba(180, 195, 210, 0.7);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 26px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  z-index: 10;
+  transition: background 0.2s, color 0.2s;
+}
+
+#ui-toggle:hover {
+  background: rgba(30, 40, 52, 0.75);
+  color: rgba(180, 195, 210, 1);
+}
+
+#air-ui {
+  position: fixed;
+  top: 58px;
+  right: 24px;
+  padding: 16px 18px;
+  background: rgba(10, 14, 18, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(180, 195, 210, 0.85);
+  pointer-events: none;
+  user-select: none;
+  width: 220px;
+  transition: opacity 0.3s ease;
+}
+
+#air-ui.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ui-title {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  margin-bottom: 12px;
+}
+
+.ui-divider {
+  height: 1px;
+  background: rgba(180, 195, 210, 0.12);
+  margin: 10px 0;
+}
+
+.ui-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+
+.ui-label {
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+.ui-bar-wrap {
+  height: 2px;
+  background: rgba(180, 195, 210, 0.12);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.ui-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 1px;
+  transition: width 1.2s ease, background-color 2s ease;
+}
+
+.ui-value {
+  text-align: right;
+  opacity: 0.7;
+}
+
+.ui-sens-row {
+  margin-top: 4px;
+}
+
+.ui-sens-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.ui-sens-header span:first-child {
+  opacity: 0.55;
+}
+
+.ui-sens-header span:last-child {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  opacity: 0.45;
+}
+
+#ui-reaction {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(180, 195, 210, 0.12);
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+  opacity: 0.5;
+  transition: opacity 1s ease;
+}
+
+#nav-hint {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(180, 195, 210, 0.45);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity 0.8s ease;
+}
+
+#nav-hint.hidden {
+  opacity: 0;
+}
+`
+
+function barColor(co) {
+  const t  = Math.min(co, 1)
+  const r  = Math.round((1.0 + (0.6 - 1.0) * t) * 200)
+  const g  = Math.round((0.85 + (0.7 - 0.85) * t) * 200)
+  const b  = Math.round((0.7 + (1.0 - 0.7) * t) * 200)
+  return `rgb(${r},${g},${b})`
+}
+
+function sensLabel(s) {
+  if (s > 0.75) return 'Sensitized'
+  if (s > 0.4)  return 'Adapting'
+  return 'Normalized'
+}
+
+function reactionText({ pm25, pm10, no2, co }, sensitivity) {
+  const load = pm25 * 0.4 + pm10 * 0.2 + no2 * 0.25 + co * 0.15
+
+  // find dominant pollutant
+  const dominant = [
+    { key: 'no2',  val: no2,  weight: 1.2 },
+    { key: 'co',   val: co,   weight: 1.1 },
+    { key: 'pm25', val: pm25, weight: 1.0 },
+    { key: 'pm10', val: pm10, weight: 0.9 },
+  ].sort((a, b) => b.val * b.weight - a.val * a.weight)[0].key
+
+  // condition line
+  let condition
+  if (load < 0.1) {
+    condition = 'Atmospheric conditions clear.'
+  } else if (load < 0.3) {
+    condition = 'Low-level pollutants present.'
+  } else if (load < 0.6) {
+    condition = 'Moderate contamination detected.'
+  } else {
+    condition = 'High pollution load.'
+  }
+
+  // reaction line — what the organism is doing
+  let reaction
+  if (load < 0.1) {
+    if (sensitivity > 0.75)
+      reaction = 'Membrane drift minimal. Organism responsive to trace fluctuations.'
+    else
+      reaction = 'Air clearing. Sensitivity recovering gradually.'
+  } else if (dominant === 'no2') {
+    reaction = `NO₂ suppressing respiratory rhythm. Membrane contracting.`
+  } else if (dominant === 'co') {
+    reaction = `CO thickening the field. Fog density rising, light cooling.`
+  } else if (dominant === 'pm25') {
+    reaction = `Fine particles intensifying swarm clusters near boundary.`
+  } else {
+    reaction = `Coarse particulates pulling cluster formation inward.`
+  }
+
+  // append sensitivity context if suppressed
+  if (sensitivity < 0.4) {
+    reaction += ' Prolonged exposure has dulled organism response.'
+  } else if (sensitivity < 0.75 && load > 0.2) {
+    reaction += ' Adaptive suppression underway.'
+  }
+
+  return `${condition} ${reaction}`
+}
+
+let els = {}
+let panelVisible = true
+
+export function initUI() {
+  const style = document.createElement('style')
+  style.textContent = CSS
+  document.head.appendChild(style)
+
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="ui-toggle">?</div>
+    <div id="air-ui">
+      <div class="ui-title">Atmospheric Organism &middot; Berlin</div>
+      <div class="ui-divider"></div>
+      <div class="ui-row">
+        <span class="ui-label">PM₂.₅</span>
+        <div class="ui-bar-wrap"><div class="ui-bar" id="bar-pm25"></div></div>
+        <span class="ui-value" id="val-pm25">—</span>
+      </div>
+      <div class="ui-row">
+        <span class="ui-label">PM₁₀</span>
+        <div class="ui-bar-wrap"><div class="ui-bar" id="bar-pm10"></div></div>
+        <span class="ui-value" id="val-pm10">—</span>
+      </div>
+      <div class="ui-row">
+        <span class="ui-label">NO₂</span>
+        <div class="ui-bar-wrap"><div class="ui-bar" id="bar-no2"></div></div>
+        <span class="ui-value" id="val-no2">—</span>
+      </div>
+      <div class="ui-row">
+        <span class="ui-label">CO</span>
+        <div class="ui-bar-wrap"><div class="ui-bar" id="bar-co"></div></div>
+        <span class="ui-value" id="val-co">—</span>
+      </div>
+      <div class="ui-divider"></div>
+      <div class="ui-sens-row">
+        <div class="ui-sens-header">
+          <span>Sensitivity</span>
+          <span id="sens-label">—</span>
+        </div>
+        <div class="ui-bar-wrap"><div class="ui-bar" id="bar-sens"></div></div>
+      </div>
+      <div id="ui-reaction">—</div>
+    </div>
+    <div id="nav-hint">Drag to orbit &nbsp;·&nbsp; Arrow keys to rotate</div>
+  `)
+
+  els = {
+    panel:     document.getElementById('air-ui'),
+    toggle:    document.getElementById('ui-toggle'),
+    barPm25:   document.getElementById('bar-pm25'),
+    barPm10:   document.getElementById('bar-pm10'),
+    barNo2:    document.getElementById('bar-no2'),
+    barCo:     document.getElementById('bar-co'),
+    barSens:   document.getElementById('bar-sens'),
+    valPm25:   document.getElementById('val-pm25'),
+    valPm10:   document.getElementById('val-pm10'),
+    valNo2:    document.getElementById('val-no2'),
+    valCo:     document.getElementById('val-co'),
+    sensLabel: document.getElementById('sens-label'),
+    reaction:  document.getElementById('ui-reaction'),
+    navHint:   document.getElementById('nav-hint'),
+  }
+
+  els.toggle.addEventListener('click', () => {
+    panelVisible = !panelVisible
+    els.panel.classList.toggle('hidden', !panelVisible)
+  })
+
+  const dismiss = () => {
+    els.navHint.classList.add('hidden')
+    window.removeEventListener('mousemove',  dismiss)
+    window.removeEventListener('keydown',    dismiss)
+    window.removeEventListener('touchstart', dismiss)
+  }
+  window.addEventListener('mousemove',  dismiss)
+  window.addEventListener('keydown',    dismiss)
+  window.addEventListener('touchstart', dismiss)
+}
+
+let lastUpdateTime = 0
+
+export function updateUI({ pm25, pm10, no2, co }, sensitivity) {
+  const now = performance.now()
+  if (now - lastUpdateTime < 500) return
+  lastUpdateTime = now
+
+  const color = barColor(co)
+
+  els.barPm25.style.width           = `${pm25 * 100}%`
+  els.barPm25.style.backgroundColor = color
+  els.valPm25.textContent           = `${Math.round(pm25 * NORMALIZATION.pm25)} μg`
+
+  els.barPm10.style.width           = `${pm10 * 100}%`
+  els.barPm10.style.backgroundColor = color
+  els.valPm10.textContent           = `${Math.round(pm10 * NORMALIZATION.pm10)} μg`
+
+  els.barNo2.style.width            = `${no2 * 100}%`
+  els.barNo2.style.backgroundColor  = color
+  els.valNo2.textContent            = `${Math.round(no2 * NORMALIZATION.no2)} μg`
+
+  els.barCo.style.width             = `${co * 100}%`
+  els.barCo.style.backgroundColor   = color
+  els.valCo.textContent             = `${(co * NORMALIZATION.co / 1000).toFixed(1)} mg`
+
+  els.barSens.style.width           = `${sensitivity * 100}%`
+  els.barSens.style.backgroundColor = color
+  els.sensLabel.textContent         = sensLabel(sensitivity)
+
+  els.reaction.textContent = reactionText({ pm25, pm10, no2, co }, sensitivity)
+}

@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import scene from './src/scene.js'
 import renderer from './src/renderer.js'
-import { camera, controls } from './src/camera.js'
+import { camera, controls, applyKeyRotation } from './src/camera.js'
 import { innerLight } from './src/lights.js'
 import { mesh as organism, uniforms, material } from './src/organism.js'
 import { update as updateParticles } from './src/particles.js'
 import { startPolling, getAirData } from './src/data/airData.js'
 import { update as updateAdaptation, getSensitivity } from './src/data/adaptation.js'
+import { initUI, updateUI } from './src/ui.js'
 
 startPolling()
+initUI()
 
 let time           = 0.5
 let experienceTime = 0
@@ -67,6 +69,9 @@ function animate() {
   camera.position.multiplyScalar(1.0 + pulse * 0.04)
 
   updateParticles({ pm10, co, breath, slowTime, time })
+
+  applyKeyRotation()
+  updateUI({ pm25, pm10, no2, co }, sensitivity)
 
   uniforms.time.value        = time
   uniforms.pm25.value        = pm25

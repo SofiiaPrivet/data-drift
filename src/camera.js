@@ -9,7 +9,8 @@ const camera = new THREE.PerspectiveCamera(
   CAMERA.near,
   CAMERA.far
 )
-camera.position.set(0, 0, CAMERA.radius)
+// positioned along the normal of the plane defined by the three cluster centers
+camera.position.set(0.08, -0.14, 0.11)
 
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.enableZoom = false
@@ -28,5 +29,30 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
 })
+
+const keys = new Set()
+window.addEventListener('keydown', e => {
+  if (e.key.startsWith('Arrow')) e.preventDefault()
+  keys.add(e.key)
+})
+window.addEventListener('keyup', e => keys.delete(e.key))
+
+const _sph = new THREE.Spherical()
+
+export function applyKeyRotation() {
+  if (!keys.has('ArrowLeft') && !keys.has('ArrowRight') &&
+      !keys.has('ArrowUp')   && !keys.has('ArrowDown'))  return
+
+  const step = 0.018
+  _sph.setFromVector3(camera.position)
+
+  if (keys.has('ArrowLeft'))  _sph.theta -= step
+  if (keys.has('ArrowRight')) _sph.theta += step
+  if (keys.has('ArrowUp'))    _sph.phi    = Math.max(controls.minPolarAngle, _sph.phi - step)
+  if (keys.has('ArrowDown'))  _sph.phi    = Math.min(controls.maxPolarAngle, _sph.phi + step)
+
+  _sph.radius = CAMERA.radius
+  camera.position.setFromSpherical(_sph)
+}
 
 export { camera, controls }
