@@ -24,9 +24,14 @@ export const PARTICLE = {
 }
 
 export const CLUSTERS = [
-  { x:  0.3,  y:  0.2,  z:  0.1 },
-  { x: -0.4,  y: -0.1,  z:  0.2 },
-  { x:  0.1,  y: -0.3,  z: -0.4 }
+  { x:  0.00,  y:  0.78,  z:  0.00 },  // top
+  { x:  0.00,  y: -0.76,  z:  0.15 },  // bottom
+  { x:  0.55,  y:  0.15,  z:  0.52 },  // front-right
+  { x: -0.52,  y:  0.25,  z:  0.52 },  // front-left
+  { x:  0.50,  y: -0.20,  z: -0.57 },  // back-right
+  { x: -0.55,  y:  0.35,  z: -0.48 },  // back-left
+  { x:  0.75,  y:  0.10,  z: -0.15 },  // right
+  { x: -0.72,  y: -0.25,  z:  0.20 },  // left
 ]
 
 export const CAMERA = {

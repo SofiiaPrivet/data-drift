@@ -90,13 +90,18 @@ function update({ pm10, co, breath, slowTime, time }) {
       if (dist < closest) { closest = dist; target = c }
     }
 
-    const influence = Math.max(0, 1 - closest * 2)
+    const influence = Math.max(0, 1 - closest * 1.3)
     const strength  = influence * influence
-    const clusterStrength = 0.0005 + pm10 * 0.001
+    const clusterStrength = 0.004 + pm10 * 0.002
 
     x += (target.x - x) * strength * clusterStrength
     y += (target.y - y) * strength * clusterStrength
     z += (target.z - z) * strength * clusterStrength
+
+    const anchorStrength = 0.0003
+    x += (target.x - x) * anchorStrength
+    y += (target.y - y) * anchorStrength
+    z += (target.z - z) * anchorStrength
 
     const compression = 1 - strength * 0.02
     x *= compression
