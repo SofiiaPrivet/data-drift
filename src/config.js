@@ -1,3 +1,5 @@
+import particleTexture from '../Assets/light_01.png'
+
 // Berlin coordinates
 const LAT = 52.52
 const LON = 13.405
@@ -20,7 +22,7 @@ export const ADAPTATION = {
 export const PARTICLE = {
   count:     1000,
   maxRadius: 0.90,
-  texture:   'Assets/light_01.png'
+  texture:   particleTexture
 }
 
 export const CLUSTERS = [
