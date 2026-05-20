@@ -8,9 +8,11 @@ import { update as updateParticles } from './src/particles.js'
 import { startPolling, getAirData } from './src/data/airData.js'
 import { update as updateAdaptation, getSensitivity } from './src/data/adaptation.js'
 import { initUI, updateUI } from './src/ui.js'
+import { initHotspots, updateHotspots } from './src/hotspots.js'
 
 startPolling()
 initUI()
+initHotspots(camera, renderer.domElement)
 
 let time           = 0.5
 let experienceTime = 0
@@ -81,6 +83,8 @@ function animate() {
   uniforms.sensitivity.value = sensitivity
 
   organism.rotation.y += 0.0001
+
+  updateHotspots(time)
 
   const now   = performance.now()
   const delta = (now - lastTime) / 1000
