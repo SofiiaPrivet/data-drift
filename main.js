@@ -4,7 +4,7 @@ import renderer from './src/renderer.js'
 import { camera, controls, applyKeyRotation } from './src/camera.js'
 import { innerLight } from './src/lights.js'
 import { mesh as organism, uniforms, material } from './src/organism.js'
-import { update as updateParticles } from './src/particles.js'
+import { particles, update as updateParticles } from './src/particles.js'
 import { startPolling, getAirData } from './src/data/airData.js'
 import { update as updateAdaptation, getSensitivity } from './src/data/adaptation.js'
 import { initUI, updateUI } from './src/ui.js'
@@ -12,7 +12,9 @@ import { initHotspots, updateHotspots } from './src/hotspots.js'
 
 startPolling()
 initUI()
-initHotspots(camera, renderer.domElement)
+// initUI()        // TEMP hidden
+// initHotspots(camera, renderer.domElement)  // TEMP hidden
+particles.visible = true
 
 let time           = 0.5
 let experienceTime = 0
@@ -70,10 +72,13 @@ function animate() {
   // breath → camera pulse
   camera.position.multiplyScalar(1.0 + pulse * 0.04)
 
-  updateParticles({ pm10, co, breath, slowTime, time })
+  updateParticles({ pm25, pm10, co, breath, slowTime, time })
 
   applyKeyRotation()
   updateUI({ pm25, pm10, no2, co }, sensitivity)
+
+  const ft = Math.min(Math.max((experienceTime - 1.5) / 2.0, 0.0), 1.0)
+  uniforms.uFade.value       = ft * ft * (3.0 - 2.0 * ft)
 
   uniforms.time.value        = time
   uniforms.pm25.value        = pm25
@@ -84,7 +89,7 @@ function animate() {
 
   organism.rotation.y += 0.0001
 
-  updateHotspots(time)
+  // updateHotspots(time)  // TEMP hidden
 
   const now   = performance.now()
   const delta = (now - lastTime) / 1000

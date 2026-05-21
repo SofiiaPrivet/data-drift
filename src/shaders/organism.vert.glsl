@@ -80,7 +80,7 @@ float getMacroDisplacement(vec3 p) {
   vec3 flow = lenM > 0.001 ? mixed / lenM : axisA;
 
   // perpendicular to flow — folds run along this axis
-  vec3 fup  = abs(flow.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0);
+  vec3 fup  = mix(vec3(0,1,0), vec3(1,0,0), smoothstep(0.82, 0.95, abs(flow.y)));
   vec3 ftan = normalize(cross(flow, fup));
 
   // ── ANISOTROPIC DOMAIN ────────────────────────────────────────────────
@@ -90,9 +90,10 @@ float getMacroDisplacement(vec3 p) {
 
   // blend toward isotropic near poles to dissolve the convergence artefact
   float poleFade = smoothstep(0.38, 0.85, abs(n.y));
+  float singFade = smoothstep(0.0, 0.25, min(lenA, lenB));
   vec3 aniso =
-    flow             * along  * mix(3.5, 1.0, poleFade) +
-    ftan             * across * mix(0.24, 1.0, poleFade) +
+    flow             * along  * mix(1.0, mix(1.8, 1.0, poleFade), singFade) +
+    ftan             * across * mix(1.0, mix(0.55, 1.0, poleFade), singFade) +
     cross(flow,ftan) * depth  * mix(0.85, 1.0, poleFade);
 
   // bounded oscillating drift — two non-harmonic frequencies prevent float aliasing
@@ -121,17 +122,18 @@ float getMacroDisplacement(vec3 p) {
   float nB    = noise(domain * 1.05 - t * 0.65);
   float macro = nA * 0.6 + nB * 0.4;
   macro = 1.0 - abs(macro);
-  macro = pow(macro, 1.6);
+  macro = pow(macro, 0.75);
 
   // ── MID LAYER (main folds — the gyri) ────────────────────────────────
-  vec3 midDomain = domain + vec3(1.618, 2.718, 1.414);
+  float midPhase = noise(n * 0.9 + time * 0.004) * 0.8;
+  vec3 midDomain = domain + vec3(1.618, 2.718, 1.414) + flow * midPhase;
   float nC  = noise(midDomain * 2.1 * density + t * 0.75);
   float nD  = noise(midDomain * 3.4 * density - t * 0.52);
   float mid = nC * 0.55 + nD * 0.45;
   mid = 1.0 - abs(mid);
-  mid = pow(mid, 2.4);
-  mid *= macro * 0.8 + 0.2;
-  mid *= mix(0.20, 1.80, tension);
+  mid = pow(mid, 1.1);
+  mid *= macro * 0.45 + 0.55;
+  mid *= mix(0.55, 1.20, tension);
 
   // ── MICRO LAYER (fine sulcus lines) ──────────────────────────────────
   vec3 microDomain = domain + vec3(3.141, 1.732, 2.236);
@@ -139,9 +141,9 @@ float getMacroDisplacement(vec3 p) {
   float nF    = noise(microDomain * 8.9 * density - t * 0.75);
   float micro = nE * 0.52 + nF * 0.48;
   micro = 1.0 - abs(micro);
-  micro = pow(micro, 2.2);
-  micro *= mid * (macro * 0.55 + 0.45);
-  micro *= mix(0.3, 1.4, tension);
+  micro = pow(micro, 1.0);
+  micro *= mid * (macro * 0.25 + 0.75);
+  micro *= mix(0.60, 1.15, tension);
 
   // ── NANO LAYER (finest threading detail) ─────────────────────────────
   vec3 nanoDomain = microDomain + vec3(2.537, 4.123, 1.987);
@@ -149,7 +151,7 @@ float getMacroDisplacement(vec3 p) {
   float nH   = noise(nanoDomain * 21.0 * density - t * 0.95);
   float nano = nG * 0.55 + nH * 0.45;
   nano = 1.0 - abs(nano);
-  nano = pow(nano, 3.8);
+  nano = pow(nano, 1.6);
   nano *= micro * (mid * 0.4 + 0.6);
 
   // ── COMBINE ───────────────────────────────────────────────────────────
@@ -158,12 +160,15 @@ float getMacroDisplacement(vec3 p) {
   float dispMicro = micro * 0.20;
   float dispNano  = nano  * 0.055;
 
-  float combined = dispMacro + dispMid + dispMicro + dispNano;
+  float pm25Chaos = noise(domain * 16.0 * density + t * 1.6) * 0.5 + 0.5;
+  float dispChaos = pm25Chaos * pm25 * 0.05;
+
+  float combined = dispMacro + dispMid + dispMicro + dispNano + dispChaos;
   combined = clamp(combined, 0.0, 0.85);
-  combined = pow(combined, 1.12);
+  combined = pow(combined, 0.88);
 
   float compression = smoothstep(0.02, 0.92, combined);
-  float disp = combined * mix(0.08, 0.22, pm25) * compression;
+  float disp = combined * mix(0.09, 0.16, pm25) * compression;
   return disp / (1.0 + disp * 0.28);
 }
 

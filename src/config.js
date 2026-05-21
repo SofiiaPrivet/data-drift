@@ -7,10 +7,10 @@ export const API_URL = `https://api.openweathermap.org/data/2.5/air_pollution?la
 
 // Normalization ceilings (μg/m³) — maps "very poor" air quality to 1.0
 export const NORMALIZATION = {
-  pm25: 75,
-  pm10: 200,
-  no2:  200,
-  co:   10000
+  pm25: 25,
+  pm10: 50,
+  no2:  50,
+  co:   800
 }
 
 export const ADAPTATION = {

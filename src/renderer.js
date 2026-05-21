@@ -3,7 +3,7 @@ import * as THREE from 'three'
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 renderer.outputColorSpace = THREE.SRGBColorSpace
-renderer.toneMappingExposure = 1.5
+renderer.toneMappingExposure = 1.8
 renderer.setSize(window.innerWidth, window.innerHeight)
 document.body.appendChild(renderer.domElement)
 

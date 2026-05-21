@@ -4,6 +4,7 @@ uniform float time;
 uniform float pm25;
 uniform float pm10;
 uniform float no2;
+uniform float uFade;
 
 varying float vDetail;
 varying vec3  vNormal;
@@ -67,7 +68,7 @@ void main() {
   float lenFM = length(fmixed);
   vec3 flow = lenFM > 0.001 ? fmixed / lenFM : flowA;
 
-  vec3 fup  = abs(flow.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0);
+  vec3 fup  = mix(vec3(0,1,0), vec3(1,0,0), smoothstep(0.82, 0.95, abs(flow.y)));
   vec3 ftan = normalize(cross(flow, fup));
 
   float along  = dot(vSurfacePos, flow);
@@ -77,8 +78,8 @@ void main() {
   // blend toward isotropic near poles to dissolve the convergence artefact
   float poleFade = smoothstep(0.38, 0.85, abs(vSurfacePos.y));
   vec3 aniso =
-    flow             * along  * mix(2.2, 1.0, poleFade) +
-    ftan             * across * mix(0.4, 1.0, poleFade) +
+    flow             * along  * mix(1.5, 1.0, poleFade) +
+    ftan             * across * mix(0.65, 1.0, poleFade) +
     cross(flow,ftan) * depth  * mix(0.85, 1.0, poleFade);
 
   float drift = sin(time * 0.015) * 4.5 + sin(time * 0.009) * 2.2;
@@ -146,21 +147,21 @@ void main() {
   float cVar  = cVar1 * 0.6 + cVar2 * 0.4;
 
   // ── COLOUR PALETTE — shifts from milky/open (clean) to dark/tense (polluted)
-  vec3 colPeak      = mix(vec3(0.94, 0.96, 1.00), vec3(0.72, 0.76, 0.84), pollutionLevel);
+  vec3 colPeak      = mix(vec3(0.96, 0.84, 0.72), vec3(0.72, 0.76, 0.84), pollutionLevel);
 
-  // slope: warm grey-sand ↔ cool slate-blue, spatially mixed
-  vec3 colSlopeWarm = mix(vec3(0.62, 0.58, 0.50), vec3(0.36, 0.32, 0.28), pollutionLevel);
-  vec3 colSlopeCool = mix(vec3(0.40, 0.46, 0.60), vec3(0.22, 0.26, 0.40), pollutionLevel);
+  // slope: rosy lavender ↔ mint teal, spatially mixed
+  vec3 colSlopeWarm = mix(vec3(0.72, 0.52, 0.65), vec3(0.36, 0.32, 0.28), pollutionLevel);
+  vec3 colSlopeCool = mix(vec3(0.42, 0.65, 0.72), vec3(0.22, 0.26, 0.40), pollutionLevel);
   vec3 colSlope     = mix(colSlopeCool, colSlopeWarm, cVar);
 
-  // valley: dark teal ↔ dark umber, spatially mixed
-  vec3 colValleyA   = vec3(0.05, 0.10, 0.14);  // dark teal
-  vec3 colValleyB   = vec3(0.10, 0.07, 0.06);  // dark warm umber
+  // valley: near-black
+  vec3 colValleyA   = vec3(0.01, 0.01, 0.02);
+  vec3 colValleyB   = vec3(0.01, 0.01, 0.01);
   vec3 colValley    = mix(colValleyA, colValleyB, cVar2 * 0.7);
 
-  vec3 colSSS_peak  = mix(vec3(1.00, 0.95, 0.86), vec3(0.80, 0.88, 0.98), pollutionLevel);
-  vec3 colSSS_deep  = mix(vec3(0.45, 0.32, 0.22), vec3(0.30, 0.42, 0.48), cVar1);
-  vec3 colRim       = mix(vec3(1.00, 0.98, 0.94), vec3(0.82, 0.90, 1.00), pollutionLevel);
+  vec3 colSSS_peak  = mix(vec3(0.98, 0.78, 0.60), vec3(0.80, 0.88, 0.98), pollutionLevel);
+  vec3 colSSS_deep  = mix(vec3(0.80, 0.50, 0.35), vec3(0.30, 0.42, 0.48), cVar1);
+  vec3 colRim       = mix(vec3(0.90, 0.80, 0.98), vec3(0.82, 0.90, 1.00), pollutionLevel);
 
   vec3 color = colPeak   * peakZone
              + colSlope  * slopeZone
@@ -177,7 +178,7 @@ void main() {
   float light2 = pow(NdL2, 1.5) * 0.30;
 
   // clean air = open ambient (dreamy); polluted = low ambient (heavy/dark)
-  float ambientFloor = mix(0.35, 0.12, pollutionLevel);
+  float ambientFloor = mix(0.08, 0.05, pollutionLevel);
   float lightZoneMask = peakZone * 1.0 + slopeZone * 0.50 + valleyZone * 0.14;
   color *= ambientFloor + (light1 * lightZoneMask + light2) * 1.20;
 
@@ -233,21 +234,26 @@ void main() {
 
   // ── IRIDESCENT SHEEN — thin-film shimmer at grazing angles ──────────
   float iridAngle = pow(1.0 - facing, 3.0);
-  vec3 colIridA = vec3(0.38, 0.62, 0.55);  // teal-green
-  vec3 colIridB = vec3(0.52, 0.44, 0.68);  // soft lavender
+  vec3 colIridA = vec3(0.42, 0.88, 0.72);  // bright mint
+  vec3 colIridB = vec3(0.72, 0.52, 0.92);  // bright lavender
   vec3 colIrid  = mix(colIridA, colIridB, cVar1);
-  color += colIrid * iridAngle * (peakZone * 0.18 + slopeZone * 0.10);
+  color += colIrid * iridAngle * (peakZone * 0.28 + slopeZone * 0.18);
 
   // ── INNER LIGHT — cool atmospheric glow, always present ─────────────
-  vec3 colInnerLife = mix(vec3(0.75, 0.65, 0.50), vec3(0.55, 0.65, 0.82), cVar2);
-  float innerLife = pow(1.0 - facing, 2.2) * 0.13;
+  vec3 colInnerLife = mix(vec3(0.85, 0.62, 0.55), vec3(0.68, 0.55, 0.88), cVar2);
+  float innerLife = pow(1.0 - facing, 2.2) * 0.18;
   color += colInnerLife * innerLife;
 
-  // ── MEMBRANE ZONES ────────────────────────────────────────────────────
-  float inMembrane = (1.0 - smoothstep(0.04, 0.18, d)) * smoothstep(0.0, 0.04, d);
-  vec3  colMembrane = vec3(0.72, 0.76, 0.85);
-  color = mix(color, colMembrane, inMembrane * 0.35);
-  color += colSSS_peak * inMembrane * (1.0 - thickness) * 0.14;
+  // ── MEMBRANE ZONES — NO2 drives tension ──────────────────────────────
+  float memTension = no2;
+  float memLo = mix(0.04, 0.02, memTension);
+  float memHi = mix(0.18, 0.09, memTension);
+  float inMembrane = (1.0 - smoothstep(memLo, memHi, d)) * smoothstep(0.0, memLo, d);
+  vec3  colMembrane = mix(vec3(0.48, 0.60, 0.95), vec3(0.78, 0.90, 1.00), memTension);
+  float memBlend = mix(0.55, 0.88, memTension);
+  color = mix(color, colMembrane, inMembrane * memBlend);
+  color += colSSS_peak * inMembrane * (1.0 - thickness) * mix(0.14, 0.38, memTension);
+  color += colMembrane * inMembrane * memTension * 0.45;
 
   // ── FLOW SHADOW ───────────────────────────────────────────────────────
   vec3  flowDirStatic = normalize(vec3(0.3, 0.6, 1.0));
@@ -256,7 +262,7 @@ void main() {
   color *= 1.0 - flowShadow * 0.18;
 
   // ── STRESS COLOUR ─────────────────────────────────────────────────────
-  vec3 colStress = vec3(0.48, 0.58, 0.52);  // sage-green stress veins
+  vec3 colStress = vec3(0.75, 0.52, 0.85);  // lavender-pink stress veins
   color = mix(color, colStress, vStress * peakZone * 0.20);
   color *= 1.0 - vStress * valleyZone * 0.15;
 
@@ -280,6 +286,6 @@ void main() {
   float alpha   = mix(0.98, 0.65, fresnel);
   alpha        *= mix(1.0, 0.80, vStress);
 
-  gl_FragColor = vec4(color, alpha);
+  gl_FragColor = vec4(color, alpha * uFade);
 
 }

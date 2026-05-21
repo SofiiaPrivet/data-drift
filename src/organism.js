@@ -11,7 +11,8 @@ const uniforms = {
   pm10:        { value: 1 },
   no2:         { value: 0 },
   co:          { value: 0 },
-  sensitivity: { value: 1 }
+  sensitivity: { value: 1 },
+  uFade:       { value: 0 }
 }
 
 const material = new THREE.ShaderMaterial({

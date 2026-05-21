@@ -1,4 +1,5 @@
 import { NORMALIZATION } from './config.js'
+import { setOverride, clearOverride } from './data/airData.js'
 
 const CSS = `
 #ui-toggle {
@@ -148,6 +149,78 @@ const CSS = `
 #nav-hint.hidden {
   opacity: 0;
 }
+
+.ui-override {
+  pointer-events: auto;
+}
+
+.ui-override-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.ui-override-header span {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+#ui-live-toggle {
+  background: rgba(180, 195, 210, 0.08);
+  border: 1px solid rgba(180, 195, 210, 0.2);
+  color: rgba(180, 195, 210, 0.7);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+#ui-live-toggle.manual {
+  background: rgba(136, 112, 176, 0.3);
+  border-color: rgba(136, 112, 176, 0.5);
+  color: rgba(200, 180, 255, 0.9);
+}
+
+.ui-slider-row {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.ui-slider {
+  width: 100%;
+  -webkit-appearance: none;
+  height: 2px;
+  background: rgba(180, 195, 210, 0.15);
+  border-radius: 1px;
+  outline: none;
+  cursor: pointer;
+}
+
+.ui-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(180, 195, 210, 0.6);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.ui-slider::-webkit-slider-thumb:hover {
+  background: rgba(136, 112, 176, 0.9);
+}
+
+.ui-override.active .ui-slider::-webkit-slider-thumb {
+  background: rgba(136, 112, 176, 0.9);
+}
 `
 
 function barColor(co) {
@@ -256,6 +329,29 @@ export function initUI() {
         <div class="ui-bar-wrap"><div class="ui-bar" id="bar-sens"></div></div>
       </div>
       <div id="ui-reaction">—</div>
+      <div class="ui-divider"></div>
+      <div class="ui-override" id="ui-override">
+        <div class="ui-override-header">
+          <span>Override</span>
+          <button id="ui-live-toggle">LIVE</button>
+        </div>
+        <div class="ui-slider-row">
+          <span class="ui-label">PM₂.₅</span>
+          <input type="range" class="ui-slider" id="sl-pm25" min="0" max="1" step="0.01" value="0.3">
+        </div>
+        <div class="ui-slider-row">
+          <span class="ui-label">PM₁₀</span>
+          <input type="range" class="ui-slider" id="sl-pm10" min="0" max="1" step="0.01" value="0.3">
+        </div>
+        <div class="ui-slider-row">
+          <span class="ui-label">NO₂</span>
+          <input type="range" class="ui-slider" id="sl-no2" min="0" max="1" step="0.01" value="0.3">
+        </div>
+        <div class="ui-slider-row">
+          <span class="ui-label">CO</span>
+          <input type="range" class="ui-slider" id="sl-co" min="0" max="1" step="0.01" value="0.3">
+        </div>
+      </div>
     </div>
     <div id="nav-hint">Drag to orbit &nbsp;·&nbsp; Arrow keys to rotate</div>
   `)
@@ -280,6 +376,33 @@ export function initUI() {
   els.toggle.addEventListener('click', () => {
     panelVisible = !panelVisible
     els.panel.classList.toggle('hidden', !panelVisible)
+  })
+
+  // ── OVERRIDE SLIDERS ────────────────────────────────────────────────
+  const overrideSection = document.getElementById('ui-override')
+  const liveToggle      = document.getElementById('ui-live-toggle')
+  const sliders = {
+    pm25: document.getElementById('sl-pm25'),
+    pm10: document.getElementById('sl-pm10'),
+    no2:  document.getElementById('sl-no2'),
+    co:   document.getElementById('sl-co'),
+  }
+  let isManual = false
+  const overrideVals = { pm25: 0.3, pm10: 0.3, no2: 0.3, co: 0.3 }
+
+  liveToggle.addEventListener('click', () => {
+    isManual = !isManual
+    liveToggle.textContent = isManual ? 'MANUAL' : 'LIVE'
+    liveToggle.classList.toggle('manual', isManual)
+    overrideSection.classList.toggle('active', isManual)
+    isManual ? setOverride(overrideVals) : clearOverride()
+  })
+
+  Object.entries(sliders).forEach(([key, slider]) => {
+    slider.addEventListener('input', () => {
+      overrideVals[key] = parseFloat(slider.value)
+      if (isManual) setOverride(overrideVals)
+    })
   })
 
   const dismiss = () => {

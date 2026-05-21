@@ -1,6 +1,7 @@
 import { API_URL, NORMALIZATION } from '../config.js'
 
-const state = { pm25: 0.3, pm10: 0.3, no2: 0.3, co: 0.3 }
+const state    = { pm25: 0.3, pm10: 0.3, no2: 0.3, co: 0.3 }
+let   override = null
 
 async function fetchAirData() {
   try {
@@ -33,7 +34,10 @@ function startPolling(intervalMs = 10000) {
 }
 
 function getAirData() {
-  return state
+  return override ?? state
 }
 
-export { startPolling, getAirData }
+function setOverride(values) { override = { ...values } }
+function clearOverride()     { override = null }
+
+export { startPolling, getAirData, setOverride, clearOverride }

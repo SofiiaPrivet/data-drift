@@ -20,11 +20,11 @@ geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
 const texture = new THREE.TextureLoader().load(PARTICLE.texture)
 
 const material = new THREE.PointsMaterial({
-  color:      new THREE.Color('#5c7391'),
-  size:       0.005,
+  color:      new THREE.Color('#c8a882'),
+  size:       0.004,
   alphaMap:   texture,
   transparent: true,
-  opacity:    0.5,
+  opacity:    0.35,
   depthWrite: false,
   blending:   THREE.AdditiveBlending
 })
@@ -36,7 +36,7 @@ scene.add(particles)
 // cluster centers — copied so we can drift them without mutating config
 const clusters = CLUSTERS.map(c => ({ ...c }))
 
-function update({ pm10, co, breath, slowTime, time }) {
+function update({ pm25, pm10, co, breath, slowTime, time }) {
   // ultra-slow cluster drift
   if (Math.random() < 0.002) {
     for (const c of clusters) {
@@ -64,20 +64,39 @@ function update({ pm10, co, breath, slowTime, time }) {
     const driftY = Math.sin(z * 1.2 + slowTime * 0.2 + id * 20.0) * Math.cos(x * 0.8 + id * 7.0)
     const driftZ = Math.sin(x * 1.2 + slowTime * 0.2 + id * 30.0) * Math.cos(y * 0.8 + id * 9.0)
     const len = Math.sqrt(driftX*driftX + driftY*driftY + driftZ*driftZ) + 0.0001
-    const speedFactor = 1.0 - co * 0.4
+    const pollutionDrive = pm25 * 0.6 + pm10 * 0.4
+    const speedFactor = 1.0 + pollutionDrive * 3.0 - co * 0.3
 
-    x += (driftX / len) * 0.00015 * speedFactor
-    y += (driftY / len) * 0.00015 * speedFactor
-    z += (driftZ / len) * 0.00015 * speedFactor
+    x += (driftX / len) * 0.00010 * speedFactor
+    y += (driftY / len) * 0.00010 * speedFactor
+    z += (driftZ / len) * 0.00010 * speedFactor
 
     x += Math.sin(slowTime + i) * 0.00001
     y += Math.cos(slowTime + i * 2) * 0.00001
     z += Math.sin(slowTime + i * 3) * 0.00001
 
+    // PM2.5 → chaotic turbulence
+    const turb = pm25 * 0.0004
+    x += (Math.random() - 0.5) * turb
+    y += (Math.random() - 0.5) * turb
+    z += (Math.random() - 0.5) * turb
+
     // breath coupling
     x += breathInfluence * 0.0005
     y += breathInfluence * 0.0005
     z += breathInfluence * 0.0005
+
+    // slow rotating chamber current — all particles share one air mass
+    const cx = Math.sin(slowTime * 0.12) * Math.cos(slowTime * 0.07)
+    const cy = Math.sin(slowTime * 0.09 + 1.0) * 0.4
+    const cz = Math.cos(slowTime * 0.11 + 2.0) * Math.sin(slowTime * 0.06)
+    const cLen = Math.sqrt(cx*cx + cy*cy + cz*cz) + 0.0001
+    x += (cx / cLen) * 0.00012
+    y += (cy / cLen) * 0.00012
+    z += (cz / cLen) * 0.00012
+
+    // per-particle buoyancy
+    y += Math.sin(time * 0.15 + i * 0.37) * 0.00004
 
     // find closest cluster
     let closest = 999
@@ -90,9 +109,9 @@ function update({ pm10, co, breath, slowTime, time }) {
       if (dist < closest) { closest = dist; target = c }
     }
 
-    const influence = Math.max(0, 1 - closest * 1.3)
+    const influence = Math.max(0, 1 - closest * 2.2)
     const strength  = influence * influence
-    const clusterStrength = 0.004 + pm10 * 0.002
+    const clusterStrength = 0.004 + pm10 * 0.010
 
     x += (target.x - x) * strength * clusterStrength
     y += (target.y - y) * strength * clusterStrength
