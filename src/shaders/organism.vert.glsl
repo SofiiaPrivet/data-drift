@@ -5,6 +5,8 @@ uniform float pm25;
 uniform float pm10;
 uniform float no2;
 uniform float sensitivity;
+uniform vec3  uFlowA;
+uniform vec3  uFlowB;
 
 varying float vDetail;
 varying vec3  vNormal;
@@ -60,15 +62,9 @@ float getMacroDisplacement(vec3 p) {
   // ── WRINKLE DENSITY ───────────────────────────────────────────────────
   float density = 0.42;
 
-  // ── FLOW DIRECTION (singularity-safe) ────────────────────────────────
-  float fa = time * 0.05;
-  float fb = time * 0.031;
-  vec3 axisA = vec3(cos(fa) * 0.8 + 0.2, sin(fa * 0.6) * 0.8 + 0.2, sin(fa * 0.4 + 1.0) * 0.8 + 0.2);
-  vec3 axisB = vec3(cos(fb * 0.7 + 2.0) * 0.8 + 0.2, sin(fb * 0.5 + 1.0) * 0.8 + 0.2, cos(fb * 0.6 + 3.0) * 0.8 + 0.2);
-  axisA = normalize(axisA);
-  axisB = normalize(axisB);
-  axisA = axisA - n * dot(axisA, n);
-  axisB = axisB - n * dot(axisB, n);
+  // ── FLOW DIRECTION (axes pre-computed in JS, projected onto local tangent plane) ──
+  vec3 axisA = uFlowA - n * dot(uFlowA, n);
+  vec3 axisB = uFlowB - n * dot(uFlowB, n);
   float lenA = length(axisA);
   float lenB = length(axisB);
   axisA = lenA > 0.001 ? axisA / lenA : vec3(0,0,1);
@@ -214,7 +210,8 @@ void main() {
   bulge = smoothstep(0.2, 0.8, bulge);
   float bulgeAmp = bulge * 0.09;
 
-  float displacement = getMacroDisplacement(pos) + bulgeAmp;
+  float macroDisp   = getMacroDisplacement(pos);
+  float displacement = macroDisp + bulgeAmp;
 
   // rupture
   float rupture = smoothstep(0.6, 0.85, vStress);
@@ -233,7 +230,6 @@ void main() {
 
   vThickness = displacement + breatheAmp * 0.5;
   vDetail    = displacement;
-  vWorldPos  = (modelMatrix * vec4(pos, 1.0)).xyz;
 
   // ── NORMAL RECOMPUTATION ─────────────────────────────────────────────
   float eps = 0.006;
@@ -245,11 +241,10 @@ void main() {
   vec3 tT = normalize(cross(normal, up));
   vec3 tB = normalize(cross(normal, tT));
 
-  float d  = getMacroDisplacement(pos);
   float dx = getMacroDisplacement(pos + tT * eps);
   float dy = getMacroDisplacement(pos + tB * eps);
 
-  vec3 p0 = pos + normal * d  * sensitivity;
+  vec3 p0 = pos + normal * macroDisp * sensitivity;
   vec3 px = (pos + tT * eps) + normal * dx * sensitivity;
   vec3 py = (pos + tB * eps) + normal * dy * sensitivity;
 
@@ -257,6 +252,8 @@ void main() {
   vNormal = normalize(normalMatrix * newNormal);
 
   vec3 newPosition = pos + normal * (displacement * sensitivity + breatheAmp);
+
+  vWorldPos = (modelMatrix * vec4(newPosition, 1.0)).xyz;
 
   vec4 mvPosition = modelViewMatrix * vec4(newPosition, 1.0);
   vViewDir = normalize(-mvPosition.xyz);

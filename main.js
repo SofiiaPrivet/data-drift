@@ -29,6 +29,16 @@ function animate() {
   time           += 0.005
   experienceTime += 0.016
 
+  // Flow axes — computed once in JS, shared by both shaders as uniforms
+  const fa = time * 0.05
+  const fb = time * 0.031
+  uniforms.uFlowA.value.set(
+    Math.cos(fa)*0.8+0.2, Math.sin(fa*0.6)*0.8+0.2, Math.sin(fa*0.4+1.0)*0.8+0.2
+  ).normalize()
+  uniforms.uFlowB.value.set(
+    Math.cos(fb*0.7+2.0)*0.8+0.2, Math.sin(fb*0.5+1.0)*0.8+0.2, Math.cos(fb*0.6+3.0)*0.8+0.2
+  ).normalize()
+
   const slowTime = time * 0.01
 
   // experience stages (0–30s, 30–60s, 60–120s)
@@ -77,7 +87,7 @@ function animate() {
   applyKeyRotation()
   updateUI({ pm25, pm10, no2, co }, sensitivity)
 
-  const ft = Math.min(Math.max((experienceTime - 1.5) / 2.0, 0.0), 1.0)
+  const ft = Math.min(Math.max((experienceTime - 0.5) / 1.0, 0.0), 1.0)
   uniforms.uFade.value       = ft * ft * (3.0 - 2.0 * ft)
 
   uniforms.time.value        = time

@@ -5,6 +5,8 @@ uniform float pm25;
 uniform float pm10;
 uniform float no2;
 uniform float uFade;
+uniform vec3  uFlowA;
+uniform vec3  uFlowB;
 
 varying float vDetail;
 varying vec3  vNormal;
@@ -50,14 +52,9 @@ void main() {
   vec3  view   = normalize(vViewDir);
 
   // ── FRAGMENT-RATE NORMAL PERTURBATION ────────────────────────────────
-  float fa = time * 0.05;
-  float fb = time * 0.031;
-  vec3 flowA = vec3(cos(fa) * 0.8 + 0.2, sin(fa * 0.6) * 0.8 + 0.2, sin(fa * 0.4 + 1.0) * 0.8 + 0.2);
-  vec3 flowB = vec3(cos(fb * 0.7 + 2.0) * 0.8 + 0.2, sin(fb * 0.5 + 1.0) * 0.8 + 0.2, cos(fb * 0.6 + 3.0) * 0.8 + 0.2);
-  flowA = normalize(flowA);
-  flowB = normalize(flowB);
-  flowA = flowA - vSurfacePos * dot(flowA, vSurfacePos);
-  flowB = flowB - vSurfacePos * dot(flowB, vSurfacePos);
+  // Flow axes arrive pre-computed from JS — only project onto local tangent plane here
+  vec3 flowA = uFlowA - vSurfacePos * dot(uFlowA, vSurfacePos);
+  vec3 flowB = uFlowB - vSurfacePos * dot(uFlowB, vSurfacePos);
   float lenFA = length(flowA);
   float lenFB = length(flowB);
   flowA = lenFA > 0.001 ? flowA / lenFA : vec3(0,0,1);
@@ -98,25 +95,13 @@ void main() {
   float feps = 0.007;
   float density = 0.42;
 
-  vec3  fd1  = domain * 2.1 * density + vec3(1.618, 2.718, 1.414);
-  float fnx1 = noise(fd1 + vec3(feps,0,0)) - noise(fd1 - vec3(feps,0,0));
-  float fny1 = noise(fd1 + vec3(0,feps,0)) - noise(fd1 - vec3(0,feps,0));
-  float fnz1 = noise(fd1 + vec3(0,0,feps)) - noise(fd1 - vec3(0,0,feps));
+  vec3  fd1   = domain * 2.1 * density + vec3(1.618, 2.718, 1.414);
+  float fbase = noise(fd1);
+  float fnx1  = noise(fd1 + vec3(feps,0,0)) - fbase;
+  float fny1  = noise(fd1 + vec3(0,feps,0)) - fbase;
+  float fnz1  = noise(fd1 + vec3(0,0,feps)) - fbase;
 
-  vec3  fd2  = domain * 5.8 * density + vec3(3.141, 1.732, 2.236);
-  float fnx2 = noise(fd2 + vec3(feps,0,0)) - noise(fd2 - vec3(feps,0,0));
-  float fny2 = noise(fd2 + vec3(0,feps,0)) - noise(fd2 - vec3(0,feps,0));
-  float fnz2 = noise(fd2 + vec3(0,0,feps)) - noise(fd2 - vec3(0,0,feps));
-
-  vec3  fd3  = domain * 12.5 * density + vec3(1.234, 5.678, 3.210);
-  float fnx3 = noise(fd3 + vec3(feps,0,0)) - noise(fd3 - vec3(feps,0,0));
-  float fny3 = noise(fd3 + vec3(0,feps,0)) - noise(fd3 - vec3(0,feps,0));
-  float fnz3 = noise(fd3 + vec3(0,0,feps)) - noise(fd3 - vec3(0,0,feps));
-
-  vec3 perturbation =
-    vec3(fnx1, fny1, fnz1) * 0.85 +
-    vec3(fnx2, fny2, fnz2) * 0.50 +
-    vec3(fnx3, fny3, fnz3) * 0.28;
+  vec3 perturbation = vec3(fnx1, fny1, fnz1) * 0.85;
 
   perturbation *= 1.0 + vStress * 0.45;
 
