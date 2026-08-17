@@ -29,6 +29,32 @@ const CSS = `
   color: rgba(180, 195, 210, 1);
 }
 
+#ui-fullscreen {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  width: 26px;
+  height: 26px;
+  background: rgba(10, 14, 18, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(180, 195, 210, 0.18);
+  border-radius: 50%;
+  color: rgba(180, 195, 210, 0.7);
+  font-size: 12px;
+  line-height: 26px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  z-index: 10;
+  transition: background 0.2s, color 0.2s;
+}
+
+#ui-fullscreen:hover {
+  background: rgba(30, 40, 52, 0.75);
+  color: rgba(180, 195, 210, 1);
+}
+
 #air-ui {
   position: fixed;
   top: 58px;
@@ -152,6 +178,9 @@ const CSS = `
 
 .ui-override {
   pointer-events: auto;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(180, 195, 210, 0.12);
 }
 
 .ui-override-header {
@@ -296,6 +325,7 @@ export function initUI() {
   document.head.appendChild(style)
 
   document.body.insertAdjacentHTML('beforeend', `
+    <div id="ui-fullscreen">&#x26F6;</div>
     <div id="ui-toggle">?</div>
     <div id="air-ui">
       <div class="ui-title">Atmospheric Organism &middot; Berlin</div>
@@ -329,7 +359,6 @@ export function initUI() {
         <div class="ui-bar-wrap"><div class="ui-bar" id="bar-sens"></div></div>
       </div>
       <div id="ui-reaction">—</div>
-      <div class="ui-divider"></div>
       <div class="ui-override" id="ui-override">
         <div class="ui-override-header">
           <span>Override</span>
@@ -337,19 +366,19 @@ export function initUI() {
         </div>
         <div class="ui-slider-row">
           <span class="ui-label">PM₂.₅</span>
-          <input type="range" class="ui-slider" id="sl-pm25" min="0" max="1" step="0.01" value="0.3">
+          <input class="ui-slider" id="sl-pm25" type="range" min="0" max="1" step="0.01" value="0.3">
         </div>
         <div class="ui-slider-row">
           <span class="ui-label">PM₁₀</span>
-          <input type="range" class="ui-slider" id="sl-pm10" min="0" max="1" step="0.01" value="0.3">
+          <input class="ui-slider" id="sl-pm10" type="range" min="0" max="1" step="0.01" value="0.3">
         </div>
         <div class="ui-slider-row">
           <span class="ui-label">NO₂</span>
-          <input type="range" class="ui-slider" id="sl-no2" min="0" max="1" step="0.01" value="0.3">
+          <input class="ui-slider" id="sl-no2" type="range" min="0" max="1" step="0.01" value="0.3">
         </div>
         <div class="ui-slider-row">
           <span class="ui-label">CO</span>
-          <input type="range" class="ui-slider" id="sl-co" min="0" max="1" step="0.01" value="0.3">
+          <input class="ui-slider" id="sl-co" type="range" min="0" max="1" step="0.01" value="0.3">
         </div>
       </div>
     </div>
@@ -376,6 +405,20 @@ export function initUI() {
   els.toggle.addEventListener('click', () => {
     panelVisible = !panelVisible
     els.panel.classList.toggle('hidden', !panelVisible)
+  })
+
+  const fsBtn = document.getElementById('ui-fullscreen')
+  fsBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen()
+      fsBtn.innerHTML = '&#x2715;'
+    } else {
+      document.exitFullscreen()
+      fsBtn.innerHTML = '&#x26F6;'
+    }
+  })
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) fsBtn.innerHTML = '&#x26F6;'
   })
 
   // ── OVERRIDE SLIDERS ────────────────────────────────────────────────
