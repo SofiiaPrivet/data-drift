@@ -14,22 +14,58 @@ for (let i = 0; i < count; i++) {
   positions[i * 3 + 2] = radius * Math.cos(phi)
 }
 
+// per-particle brightness — driven each frame by cluster pull + a subtle
+// individual twinkle, so clustering/turbulence become visible instead of
+// every particle looking identical
+const colors = new Float32Array(count * 3).fill(0.5)
+
 const geometry = new THREE.BufferGeometry()
 geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 
 const texture = new THREE.TextureLoader().load(PARTICLE.texture)
 
-const material = new THREE.PointsMaterial({
+// Two visual layers sharing one physics simulation: micro (PM2.5-scale) dust —
+// small, numerous — and rarer macro (PM10-scale) particles — larger, fewer.
+// Split purely by draw range + material; the shared position attribute below
+// means the per-particle update loop further down stays untouched.
+const microCount = Math.round(count * 0.75)
+const macroCount = count - microCount
+
+geometry.setDrawRange(0, microCount)
+
+const geometryMacro = new THREE.BufferGeometry()
+geometryMacro.setAttribute('position', geometry.attributes.position)
+geometryMacro.setAttribute('color',    geometry.attributes.color)
+geometryMacro.setDrawRange(microCount, macroCount)
+
+const materialMicro = new THREE.PointsMaterial({
   color:      new THREE.Color('#c8a882'),
-  size:       0.004,
+  size:       0.007,
   alphaMap:   texture,
+  vertexColors: true,
   transparent: true,
-  opacity:    0.35,
+  opacity:    0.30,
   depthWrite: false,
   blending:   THREE.AdditiveBlending
 })
 
-const particles = new THREE.Points(geometry, material)
+const materialMacro = new THREE.PointsMaterial({
+  color:      new THREE.Color('#c8a882'),
+  size:       0.016,
+  alphaMap:   texture,
+  vertexColors: true,
+  transparent: true,
+  opacity:    0.45,
+  depthWrite: false,
+  blending:   THREE.AdditiveBlending
+})
+
+const particlesMicro = new THREE.Points(geometry, materialMicro)
+const particlesMacro = new THREE.Points(geometryMacro, materialMacro)
+
+const particles = new THREE.Group()
+particles.add(particlesMicro, particlesMacro)
 particles.visible = true
 scene.add(particles)
 
@@ -48,6 +84,7 @@ function update({ pm25, pm10, co, breath, slowTime, time }) {
 
   const breathInfluence = (breath - 1.0) * 0.5
   const pPositions = geometry.attributes.position
+  const pColors    = geometry.attributes.color
 
   for (let i = 0; i < count; i++) {
     let x = pPositions.getX(i)
@@ -187,9 +224,16 @@ function update({ pm25, pm10, co, breath, slowTime, time }) {
     }
 
     pPositions.setXYZ(i, x, y, z)
+
+    // brightness: particles caught in a cluster glow brighter; a slow
+    // per-particle twinkle keeps the field from reading as static
+    const twinkle = Math.sin(slowTime * 0.6 + i * 0.53) * 0.10
+    const glow = Math.min(1.4, Math.max(0.25, 0.35 + strength * 0.85 + twinkle))
+    pColors.setXYZ(i, glow, glow, glow)
   }
 
   pPositions.needsUpdate = true
+  pColors.needsUpdate = true
 }
 
 export { particles, update }

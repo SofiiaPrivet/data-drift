@@ -73,7 +73,7 @@ void main() {
   float depth  = dot(vSurfacePos, cross(flow, ftan));
 
   // blend toward isotropic near poles to dissolve the convergence artefact
-  float poleFade = smoothstep(0.38, 0.85, abs(vSurfacePos.y));
+  float poleFade = smoothstep(0.25, 0.70, abs(vSurfacePos.y));
   vec3 aniso =
     flow             * along  * mix(1.5, 1.0, poleFade) +
     ftan             * across * mix(0.65, 1.0, poleFade) +
@@ -83,14 +83,14 @@ void main() {
   vec3  domain = aniso * 2.0 + flow * drift + 2.0;
 
   // break pole radial symmetry
-  float poleProximity = smoothstep(0.42, 0.90, abs(vSurfacePos.y));
+  float poleProximity = smoothstep(0.28, 0.75, abs(vSurfacePos.y));
   vec3 domainJitter = vec3(
     noise(vSurfacePos * 3.2 + vec3(1.1, 0.0, 0.0) + time * 0.008),
     noise(vSurfacePos * 3.2 + vec3(0.0, 2.2, 0.0) + time * 0.006),
     noise(vSurfacePos * 3.2 + vec3(0.0, 0.0, 3.3) + time * 0.007)
   );
   domainJitter = domainJitter * 2.0 - 1.0;
-  domain += domainJitter * poleProximity * 2.2;
+  domain += domainJitter * poleProximity * 3.8;
 
   float feps = 0.007;
   float density = 0.42;
@@ -114,8 +114,8 @@ void main() {
   float d         = mix(clamp(vDetail * 3.5, 0.0, 1.0), pertMag, 0.40);
 
   // ── ZONE MASKS ────────────────────────────────────────────────────────
-  float peakZone   = smoothstep(0.48, 0.80, d);
-  peakZone         = pow(peakZone, 1.2);
+  float peakZone   = smoothstep(0.50, 0.74, d);
+  peakZone         = pow(peakZone, 1.35);
 
   float valleyZone = smoothstep(0.36, 0.06, d);
   valleyZone       = pow(valleyZone, 1.4);
@@ -174,14 +174,14 @@ void main() {
   float specNarrow = pow(NdH, 48.0) * peakZone;
   float specBroad  = pow(NdH, 12.0) * (peakZone * 0.5 + slopeZone * 0.3);
 
-  color += colRim    * specNarrow * 2.60;
-  color += colPeak   * specBroad  * 0.65;
+  color += colRim    * specNarrow * 3.60;
+  color += colPeak   * specBroad  * 0.90;
 
   // ── PEAK GLOW — warm milky luminosity, strongest at clean air ────────
   float glowFacing = pow(facing, 0.7) * peakZone;
   float glowHalo   = pow(NdH, 5.0) * peakZone;
-  float glowStr    = mix(0.32, 0.10, pollutionLevel);
-  color += colSSS_peak * (glowFacing * glowStr + glowHalo * mix(0.55, 0.20, pollutionLevel));
+  float glowStr    = mix(0.46, 0.16, pollutionLevel);
+  color += colSSS_peak * (glowFacing * glowStr + glowHalo * mix(0.70, 0.28, pollutionLevel));
 
   // ── SUBSURFACE SCATTERING — PEAKS ─────────────────────────────────────
   float sss_peak =

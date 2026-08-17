@@ -85,7 +85,7 @@ float getMacroDisplacement(vec3 p) {
   float depth  = dot(n, cross(flow, ftan));
 
   // blend toward isotropic near poles to dissolve the convergence artefact
-  float poleFade = smoothstep(0.38, 0.85, abs(n.y));
+  float poleFade = smoothstep(0.25, 0.70, abs(n.y));
   float singFade = smoothstep(0.0, 0.25, min(lenA, lenB));
   vec3 aniso =
     flow             * along  * mix(1.0, mix(1.8, 1.0, poleFade), singFade) +
@@ -97,14 +97,14 @@ float getMacroDisplacement(vec3 p) {
   vec3 domain = aniso * 2.0 + flow * drift + 2.0;
 
   // break pole radial symmetry — inject uncorrelated noise near poles
-  float poleProximity = smoothstep(0.42, 0.90, abs(n.y));
+  float poleProximity = smoothstep(0.28, 0.75, abs(n.y));
   vec3 domainJitter = vec3(
     noise(n * 2.8 + vec3(1.1, 0.0, 0.0) + time * 0.008),
     noise(n * 2.8 + vec3(0.0, 2.2, 0.0) + time * 0.006),
     noise(n * 2.8 + vec3(0.0, 0.0, 3.3) + time * 0.007)
   );
   domainJitter = domainJitter * 2.0 - 1.0;
-  domain += domainJitter * poleProximity * 2.2;
+  domain += domainJitter * poleProximity * 3.8;
 
   float t = time * 0.035;
 
