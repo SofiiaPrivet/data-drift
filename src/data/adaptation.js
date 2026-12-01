@@ -1,16 +1,22 @@
-import { ADAPTATION } from '../config.js'
+import { ADAPTATION, TIMING } from '../config.js'
 
 let adaptation = 0.0
 
-function update(airData) {
+// Advance adaptation by one simulation step of `h` seconds. Called from the
+// fixed-step loop in main.js, never per rendered frame. Config rates are per
+// reference step, so they are rescaled to h (at h = 1/60 s this is exactly the
+// original per-frame update).
+function update(airData, h = 1 / TIMING.referenceFps) {
+  const steps = h * TIMING.referenceFps
+
   const exposure =
     airData.pm25 * 0.4 +
     airData.pm10 * 0.2 +
     airData.no2  * 0.25 +
     airData.co   * 0.15
 
-  adaptation += exposure * ADAPTATION.damageRate
-  adaptation *= ADAPTATION.recoveryRate
+  adaptation += exposure * ADAPTATION.damageRate * steps
+  adaptation *= Math.pow(ADAPTATION.recoveryRate, steps)
   adaptation  = Math.min(adaptation, 1.0)
 }
 

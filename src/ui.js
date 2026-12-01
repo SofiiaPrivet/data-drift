@@ -382,7 +382,7 @@ export function initUI() {
         </div>
       </div>
     </div>
-    <div id="nav-hint">Drag to orbit &nbsp;·&nbsp; Arrow keys to rotate</div>
+    <div id="nav-hint">Drag to orbit &nbsp;·&nbsp; Scroll or pinch to move closer &nbsp;·&nbsp; Arrow keys to rotate</div>
   `)
 
   els = {

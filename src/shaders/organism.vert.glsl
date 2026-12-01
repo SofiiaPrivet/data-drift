@@ -13,6 +13,10 @@ varying vec3  vNormal;
 varying vec3  vViewDir;
 varying float vThickness;
 varying float vStress;
+varying float vBroad;   // large-scale bulge layer 0…1 (exposed for shading only — displacement unchanged)
+varying vec3  vDomain;  // the fold noise domain at this vertex (exposed for shading only)
+
+vec3 gDomain;           // set by getMacroDisplacement — read once, for the vertex itself
 varying vec3  vWorldPos;
 varying vec3  vSurfacePos;
 
@@ -105,6 +109,7 @@ float getMacroDisplacement(vec3 p) {
   );
   domainJitter = domainJitter * 2.0 - 1.0;
   domain += domainJitter * poleProximity * 3.8;
+  gDomain = domain;
 
   float t = time * 0.035;
 
@@ -211,6 +216,7 @@ void main() {
   float bulgeAmp = bulge * 0.09;
 
   float macroDisp   = getMacroDisplacement(pos);
+  vDomain = gDomain;   // before the normal samples below overwrite it
   float displacement = macroDisp + bulgeAmp;
 
   // rupture
@@ -230,6 +236,7 @@ void main() {
 
   vThickness = displacement + breatheAmp * 0.5;
   vDetail    = displacement;
+  vBroad     = bulge;
 
   // ── NORMAL RECOMPUTATION ─────────────────────────────────────────────
   float eps = 0.006;
