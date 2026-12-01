@@ -24,7 +24,7 @@ particles.visible = true
 if (import.meta.env.DEV) {
   const fromUrl = new URLSearchParams(location.search).get('material')
   if (fromUrl) setMaterialVariant(fromUrl)
-  const keyMap = { 0: 'original', 1: 'biological', 2: 'geological', 3: 'subsurface', 4: 'transition' }
+  const keyMap = { 0: 'original', 1: 'biological', 2: 'geological', 3: 'subsurface', 4: 'transition', 5: 'hybrid', 6: 'hybrid-vivid' }
   window.addEventListener('keydown', e => {
     if (keyMap[e.key] && setMaterialVariant(keyMap[e.key])) console.info('Material:', keyMap[e.key])
   })

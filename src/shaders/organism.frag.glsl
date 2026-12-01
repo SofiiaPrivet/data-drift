@@ -13,6 +13,7 @@ uniform vec3  uFlowB;
 // 0 = original (pre-Stage-3 look, kept as reference)
 // 1 = biological · 2 = geological · 3 = subsurface
 // 4 = transition (biological in clean air → geological under pollution)
+// 5 = hybrid (geological structure, transition colour) · 6 = hybrid-vivid (literal colour transfer)
 // Set from config.js (MATERIAL_VARIANT) and switchable at runtime: it is a
 // plain uniform, so switching never recompiles the shader or resets the scene.
 uniform int   uMaterialVariant;
@@ -758,14 +759,55 @@ vec4 shadeSubsurface(Surface s) {
 // sediment takes over the membrane patch by patch, and recedes again as the
 // organism adapts. Each side keeps its own lighting softness.
 // ═════════════════════════════════════════════════════════════════════════
-vec4 shadeTransition(Surface s) {
+// how far a pixel has turned from membrane (0) to sediment (1)
+float transitionAmount(Surface s) {
   // irregular front so patches turn at different times — not a uniform crossfade
   float front = noise(vSurfacePos * 3.1 + vec3(4.2, -time * 0.003, 1.7)) * 0.5 + 0.5;
-  float b = smoothstep(0.12, 0.62, s.response + (front - 0.5) * 0.30);
+  return smoothstep(0.12, 0.62, s.response + (front - 0.5) * 0.30);
+}
 
+vec4 shadeTransition(Surface s) {
   Surface sb = s; setLight(sb, SOFT_BIO);
   Surface sg = s; setLight(sg, SOFT_GEO);
-  return mix(shadeBiological(sb), shadeGeological(sg), b);
+  return mix(shadeBiological(sb), shadeGeological(sg), transitionAmount(s));
+}
+
+
+// ═════════════════════════════════════════════════════════════════════════
+// 5 · HYBRID — the geological STRUCTURE with the transition COLOUR
+// Light and shadow (strata, relief, grain, density) come from the geological
+// shading; hue and saturation come from the transition material (warm taupe /
+// bronze, charcoal / petrol, membrane tones turning to sediment with pollution).
+// Per pixel: transition chromaticity × geological luminance, geological opacity.
+// ═════════════════════════════════════════════════════════════════════════
+// vivid = false (palette-faithful): the transition's colour is carried over as
+// an absolute offset from grey — exactly as much colour as it has. Its dark
+// petrol / charcoal areas hold little colour, so they stay subtle; its warm
+// taupe / bronze areas keep their warmth.
+// vivid = true (literal): the transition's hue is scaled to the geological
+// brightness — dark cool areas become brighter, bluer tones.
+vec4 shadeHybrid(Surface s, bool vivid) {
+  Surface sb = s; setLight(sb, SOFT_BIO);
+  Surface sg = s; setLight(sg, SOFT_GEO);
+  vec4 geo  = shadeGeological(sg);                                   // structure
+  vec4 tran = mix(shadeBiological(sb), geo, transitionAmount(s));     // colour
+  float lt  = luma(tran.rgb);
+  float lg  = luma(geo.rgb);
+  vec3 col;
+  if (vivid) {
+    // hue normalised to unit brightness; relaxes to neutral in near-black areas
+    vec3 hue = mix(vec3(1.0), tran.rgb / max(lt, 0.001), smoothstep(0.008, 0.05, lt));
+    col = hue * lg;
+  } else {
+    // measured as it appears on screen (after transparency over the dark):
+    // the transition's thin veils are mostly transparent, so their colour on
+    // screen is faint petrol — that is the amount carried over
+    vec3  tranSeen = tran.rgb * tran.a;
+    float ltSeen   = luma(tranSeen);
+    float lgSeen   = lg * geo.a;
+    col = max(vec3(lgSeen) + (tranSeen - vec3(ltSeen)), 0.0) / max(geo.a, 0.001);
+  }
+  return vec4(col, geo.a);
 }
 
 
@@ -831,6 +873,8 @@ void main() {
     if (uMaterialVariant == 1)      { setLight(s, SOFT_BIO); c = shadeBiological(s); }
     else if (uMaterialVariant == 2) { setLight(s, SOFT_GEO); c = shadeGeological(s); }
     else if (uMaterialVariant == 3) { setLight(s, 0.50); c = shadeSubsurface(s); }
+    else if (uMaterialVariant == 5) { c = shadeHybrid(s, false); }
+    else if (uMaterialVariant == 6) { c = shadeHybrid(s, true); }
     else                            { c = shadeTransition(s); }
   }
 

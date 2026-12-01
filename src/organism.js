@@ -11,7 +11,7 @@ export const MEMBRANE_RADIUS = 1
 const geometry = new THREE.SphereGeometry(MEMBRANE_RADIUS, 512, 512)
 
 // Stage 3 material variants — one shader, selected by the uMaterialVariant uniform
-export const MATERIAL_VARIANTS = { original: 0, biological: 1, geological: 2, subsurface: 3, transition: 4 }
+export const MATERIAL_VARIANTS = { original: 0, biological: 1, geological: 2, subsurface: 3, transition: 4, hybrid: 5, 'hybrid-vivid': 6 }
 
 const uniforms = {
   time:        { value: 0 },

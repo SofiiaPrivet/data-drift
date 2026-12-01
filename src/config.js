@@ -41,6 +41,7 @@ export const DATA_SMOOTHING = {
 
 // Stage 3 — material art direction for the organism membrane.
 // 'biological' | 'geological' | 'subsurface' | 'transition' (biological → geological with pollution)
+// | 'hybrid' (geological structure with the transition colour) | 'hybrid-vivid' (literal colour transfer)
 // ('original' = pre-Stage-3 look, kept for reference)
 // On the dev server: ?material=<name> in the URL, or keys 1 / 2 / 3 / 4 (0 = original), switch live.
 export const MATERIAL_VARIANT = 'geological'
