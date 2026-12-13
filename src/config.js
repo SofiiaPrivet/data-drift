@@ -115,6 +115,78 @@ export const CLUSTERS = [
   { x: -0.72,  y: -0.25,  z:  0.20 },  // left
 ]
 
+// ── SOUND ─────────────────────────────────────────────────────────────────
+// One ambient composition (Ableton set "Data Drift project", 40 BPM, 1 bar = 6 s).
+// Its layers are mixed live by the air data; files in public/audio (AAC).
+//   loop  — seamless loop (cut from cycle 2 of the export, crossfaded into cycle 3)
+//   event — a layer that is mostly silence, stored as its sound only and replayed
+//           at `offset` s in every `period` s cycle (sounds exactly like the loop)
+//   gainDb — restores the Ableton balance (Core was exported 7 dB quieter)
+//   send   — 1 = this layer fed the SPACE reverb in Ableton (proximity reverb here)
+//   drive  — what sets its level: 'always' | 'lead' | 'load' | 'pm25' | 'pm25-early' | 'pm10' | 'no2' | 'co'
+//   cleanDb — (optional) level in clean air; rises to full as the load rises
+//             (curves.effects). The layer never disappears.
+export const SOUND = {
+  base: '/audio/',
+  // phones + tablets: no sound yet — the decoded audio (≈ 176 MB) next to the
+  // visuals is too much memory for many phones. true = sound on mobile too.
+  mobile: false,
+  masterDb: -6,            // headroom: the full mix peaks ≈ +1 dBFS at unity
+
+  // opening: start click → entrance → the WHOLE mix enters at mixStart
+  // (bar 2 beat 2, while the bloom is still fading — no gap, no fade-in),
+  // plays together for `fullHold`, then glides calmly to the data-driven mix
+  mixStart:  7.5,          // s after the entrance starts (user's choice B)
+  fullHold:  12,           // s — 2 bars with every layer at full level
+  settle:    24,           // s — 4 bars to glide into the state the data asks for
+  lateFadeIn: 3,           // s — fade-in when sound is switched on later
+
+  layers: {
+    core:         { file: 'core',         kind: 'loop',  gainDb: 7, send: 1, drive: 'always' },
+    lead_air:     { file: 'lead_air',     kind: 'loop',  gainDb: 0, send: 1, drive: 'lead' },
+    weight:       { file: 'weight',       kind: 'loop',  gainDb: 0, send: 1, drive: 'load' },
+    pm25_tension: { file: 'pm25_tension', kind: 'loop',  gainDb: 0, send: 1, drive: 'pm25' },
+    pm25_bells:   { file: 'pm25_bells',   kind: 'event', offset: 60,   period: 72, gainDb: 0, send: 1, drive: 'pm25-early' },
+    pm10:         { file: 'pm10',         kind: 'loop',  gainDb: 0, send: 1, drive: 'pm10' },
+    no2:          { file: 'no2',          kind: 'loop',  gainDb: 0, send: 1, drive: 'no2' },
+    co:           { file: 'co',           kind: 'loop',  gainDb: 0, send: 1, drive: 'co' },
+    fx1:          { file: 'fx1',          kind: 'event', offset: 12,   period: 72, gainDb: 0, send: 0, drive: 'always' },
+    fx2:          { file: 'fx2',          kind: 'event', offset: 48,   period: 72, gainDb: 0, send: 0, drive: 'always', cleanDb: -10 },
+    fx3:          { file: 'fx3',          kind: 'event', offset: 40.5, period: 42, gainDb: 0, send: 1, drive: 'always', cleanDb: -10 },
+  },
+  entrance: { file: 'entrance', gainDb: 0 },
+  // camera: her "CAM 2 idea" (2026-12-13), +3 dB by ear over the level of the
+  // first camera sound → loudest moment ≈ −25 LUFS, level with the lead
+  camera:   { file: 'camera',   gainDb: -7.2, choke: 0.04, wheelGap: 0.4, dragPixels: 6 },
+
+  // data → layer level (smoothstep from → to, on the normalised 0…1 values)
+  curves: {
+    pollutant:  [0.10, 0.60],   // PM2.5 tension, PM10, NO2, CO
+    early:      [0.00, 0.40],   // PM2.5 bells — the first particles
+    load:       [0.05, 0.50],   // Weight follows the overall load
+    leadBury:   [0.15, 0.70],   // the lead melody sinks under rising load …
+    leadFloor:  0.25,           // … but is never gone
+    effects:    [0.05, 0.50],   // Mix effects with cleanDb: clean-air level → full
+  },
+  // overall tone: the mix darkens with the load (low-pass, Hz)
+  tone: { clean: 20000, polluted: 5000 },
+
+  // State (adaptation): the whole mix slows like tape and reacts less
+  //   minRate — tape speed at full adaptation (0.7 ≈ −6 semitones; 1 = never slows)
+  //   gate    — null: slows with adaptation in any air; [from, to]: only as the
+  //             load rises through this range (clean air = no slow at all)
+  //   Chosen by ear 2026-12-13 (option C): clean air plays at the composed
+  //   pitch; the slow comes in only with pollution.
+  state: { minRate: 0.7, gate: [0.2, 0.6], reactLoss: 0.5, rateTau: 3 },
+
+  // camera proximity changes the acoustics of the MIX only (0 = default view, 1 = closest)
+  proximity: {
+    far:   { wet: 0.30, dry: 0.90, lowpass: 9000,  lowShelfDb: 0 },
+    close: { wet: 0.04, dry: 1.00, lowpass: 20000, lowShelfDb: 4 },
+    reverbSeconds: 5,
+  },
+}
+
 export const CAMERA = {
   fov:    75,
   near:   0.1,      // at the default position; reduced automatically only when close to the membrane

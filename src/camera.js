@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import renderer from './renderer.js'
-import { CAMERA, TIMING } from './config.js'
+import { CAMERA, TIMING, SOUND } from './config.js'
 
 // Tuned per frame at 60 fps; converted to real time below.
 const DAMPING          = 0.14                         // orbit inertia, per reference frame
@@ -42,6 +42,27 @@ window.addEventListener('keydown', e => {
 })
 window.addEventListener('keyup', e => keys.delete(e.key))
 
+// ── INTERACTION GATE + GESTURES ──────────────────────────────────────────
+// The camera stays still until the opening has played (main.js unlocks it
+// when the mix enters). Drag and zoom gestures are reported once at their
+// start — the camera sound plays on them (arrow keys don't trigger it).
+let interactive = true
+const gestureListeners = new Set()
+
+export function setInteractive(on) {
+  interactive = on
+  controls.enabled = on
+  if (!on) keys.clear()
+}
+export function onCameraGesture(fn) { gestureListeners.add(fn) }
+const emitGesture = kind => { if (interactive) gestureListeners.forEach(fn => fn(kind)) }
+
+const DRAG_PIXELS  = SOUND.camera.dragPixels        // movement that turns a press into a drag
+const WHEEL_GAP_MS = SOUND.camera.wheelGap * 1000   // a pause this long starts a new zoom gesture
+let press = null          // { id, x, y, fired }
+let lastWheel = -Infinity
+let pinchFired = false
+
 const _sph    = new THREE.Spherical()
 const _offset = new THREE.Vector3()
 const _dir    = new THREE.Vector3()
@@ -52,6 +73,7 @@ let rotateScale = 1
 // dt — real seconds since the previous frame. Rotates around the orbit target
 // (which is the centre at the default position, as before).
 export function applyKeyRotation(dt) {
+  if (!interactive) return
   if (!keys.has('ArrowLeft') && !keys.has('ArrowRight') &&
       !keys.has('ArrowUp')   && !keys.has('ArrowDown'))  return
 
@@ -124,6 +146,10 @@ const el = renderer.domElement
 // mouse wheel / trackpad (ctrl + wheel = trackpad pinch on macOS)
 el.addEventListener('wheel', e => {
   e.preventDefault()
+  if (!interactive) return
+  const t = performance.now()
+  if (t - lastWheel > WHEEL_GAP_MS) emitGesture('zoom')
+  lastWheel = t
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
   const notches = (e.deltaY * unit) / 100 * (e.ctrlKey ? 3 : 1)
   approachBy(Math.exp(notches * CAMERA.approach.wheelStep), lastInner)
@@ -135,19 +161,36 @@ const touches = new Map()
 let pinchDist = 0
 const pinchSpan = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
 el.addEventListener('pointerdown', e => {
+  if (!press && (e.pointerType !== 'mouse' || e.button === 0)) {
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false }
+  }
   if (e.pointerType !== 'touch') return
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
   pinchDist = touches.size === 2 ? pinchSpan() : 0
+  if (touches.size === 2) pinchFired = false
 })
 el.addEventListener('pointermove', e => {
+  // drag: once per press, when it has really moved
+  if (press && e.pointerId === press.id && !press.fired && touches.size < 2 &&
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_PIXELS) {
+    press.fired = true
+    emitGesture('drag')
+  }
   if (!touches.has(e.pointerId)) return
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (touches.size !== 2) return
   const d = pinchSpan()
-  if (pinchDist > 0 && d > 0) approachBy(Math.pow(pinchDist / d, CAMERA.approach.pinchGain), lastInner)
+  if (interactive && pinchDist > 0 && d > 0) {
+    if (!pinchFired && Math.abs(d - pinchDist) > 0.5) { pinchFired = true; emitGesture('zoom') }
+    approachBy(Math.pow(pinchDist / d, CAMERA.approach.pinchGain), lastInner)
+  }
   pinchDist = d
 })
-const endTouch = e => { touches.delete(e.pointerId); pinchDist = 0 }
+const endTouch = e => {
+  touches.delete(e.pointerId)
+  pinchDist = 0
+  if (press && press.id === e.pointerId) press = null
+}
 el.addEventListener('pointerup', endTouch)
 el.addEventListener('pointercancel', endTouch)
 
@@ -190,6 +233,11 @@ export function updateApproach(dt, membraneInner) {
 // for diagnostics / tests
 export function getApproachState() {
   return { along, alongTarget, limitSoft, limitHard, near: camera.near, rotateScale }
+}
+
+// how close the camera is to the membrane: 0 = default view … 1 = closest (sound)
+export function getProximity() {
+  return Math.min(Math.max((along - HOME) / (limitSoft - HOME), 0), 1)
 }
 
 export { camera, controls }

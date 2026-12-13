@@ -1,5 +1,6 @@
 import { NORMALIZATION } from './config.js'
 import { setOverride, clearOverride } from './data/airData.js'
+import { toggleSound, isSoundOn, soundSupported } from './sound.js'
 
 const CSS = `
 #ui-toggle {
@@ -53,6 +54,50 @@ const CSS = `
 #ui-fullscreen:hover {
   background: rgba(30, 40, 52, 0.75);
   color: rgba(180, 195, 210, 1);
+}
+
+#ui-sound {
+  position: fixed;
+  top: 24px;
+  left: 58px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 14, 18, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(180, 195, 210, 0.18);
+  border-radius: 50%;
+  color: rgba(180, 195, 210, 0.7);
+  cursor: pointer;
+  user-select: none;
+  z-index: 10;
+}
+
+#ui-sound:hover {
+  background: rgba(30, 40, 52, 0.75);
+  color: rgba(180, 195, 210, 1);
+}
+
+#ui-sound .snd-off           { display: none; }
+#ui-sound.muted .snd-on      { display: none; }
+#ui-sound.muted .snd-off     { display: inline; }
+
+#ui-fullscreen, #ui-sound, #ui-toggle {
+  transition: background 0.2s, color 0.2s, opacity 1.2s ease;
+}
+
+/* before the visitor has entered (start screen + entrance): no HUD */
+body.dd-pre #ui-fullscreen,
+body.dd-pre #ui-sound,
+body.dd-pre #ui-toggle,
+body.dd-pre #air-ui,
+body.dd-pre #nav-hint {
+  opacity: 0;
+  pointer-events: none;
 }
 
 #air-ui {
@@ -319,13 +364,23 @@ function reactionText({ pm25, pm10, no2, co }, sensitivity) {
 let els = {}
 let panelVisible = true
 
-export function initUI() {
+// preEntry: keep the HUD hidden until revealUI() (after the start screen + entrance)
+export function initUI({ preEntry = false } = {}) {
   const style = document.createElement('style')
   style.textContent = CSS
   document.head.appendChild(style)
+  if (preEntry) document.body.classList.add('dd-pre')
 
   document.body.insertAdjacentHTML('beforeend', `
     <div id="ui-fullscreen">&#x26F6;</div>
+    <button id="ui-sound" type="button" aria-label="Sound on / off" title="Sound on / off">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+           stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 6h2.4L8.5 3v10L4.9 10H2.5z"/>
+        <path class="snd-on"  d="M10.8 5.6a3.4 3.4 0 0 1 0 4.8M12.7 3.9a5.8 5.8 0 0 1 0 8.2"/>
+        <path class="snd-off" d="M11 6.2l3.6 3.6M14.6 6.2L11 9.8"/>
+      </svg>
+    </button>
     <div id="ui-toggle">?</div>
     <div id="air-ui">
       <div class="ui-title">Atmospheric Organism &middot; Berlin</div>
@@ -448,15 +503,33 @@ export function initUI() {
     })
   })
 
+  // ── SOUND BUTTON ────────────────────────────────────────────────────
+  // entered without sound → the first press starts the mix; then mute / unmute
+  const soundBtn = document.getElementById('ui-sound')
+  if (!soundSupported()) soundBtn.remove()
+  else soundBtn.addEventListener('click', async () => {
+    setSoundButton(await toggleSound())
+  })
+  setSoundButton(isSoundOn())
+
+  if (!preEntry) revealUI()
+}
+
+export function setSoundButton(on) {
+  document.getElementById('ui-sound')?.classList.toggle('muted', !on)
+}
+
+// show the HUD and the navigation hint; the hint goes at the first real
+// interaction (drag, scroll, key or touch), not at a mouse move
+export function revealUI() {
+  document.body.classList.remove('dd-pre')
+  setSoundButton(isSoundOn())
+  const events = ['pointerdown', 'wheel', 'keydown', 'touchstart']
   const dismiss = () => {
     els.navHint.classList.add('hidden')
-    window.removeEventListener('mousemove',  dismiss)
-    window.removeEventListener('keydown',    dismiss)
-    window.removeEventListener('touchstart', dismiss)
+    events.forEach(ev => window.removeEventListener(ev, dismiss))
   }
-  window.addEventListener('mousemove',  dismiss)
-  window.addEventListener('keydown',    dismiss)
-  window.addEventListener('touchstart', dismiss)
+  events.forEach(ev => window.addEventListener(ev, dismiss, { passive: true }))
 }
 
 let lastUpdateTime = 0

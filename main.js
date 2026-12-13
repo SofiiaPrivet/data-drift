@@ -1,19 +1,67 @@
 import * as THREE from 'three'
 import scene from './src/scene.js'
 import renderer from './src/renderer.js'
-import { camera, applyKeyRotation, updateControls, updateApproach } from './src/camera.js'
+import { camera, applyKeyRotation, updateControls, updateApproach, setInteractive, onCameraGesture, getProximity } from './src/camera.js'
 import { innerLight } from './src/lights.js'
 import { mesh as organism, uniforms, material, setMaterialVariant, setMembrane, MEMBRANE_RADIUS } from './src/organism.js'
 import { particles, update as updateParticles } from './src/particles.js'
 import { startPolling, stepAirData, getAirData, getRawAirData } from './src/data/airData.js'
 import { update as updateAdaptation, getSensitivity } from './src/data/adaptation.js'
-import { TIMING, MEMBRANE_PRESETS, CLOSEUP_PRESETS, CURRENTS_PRESETS } from './src/config.js'
+import { TIMING, MEMBRANE_PRESETS, CLOSEUP_PRESETS, CURRENTS_PRESETS, SOUND } from './src/config.js'
 import { updateCurrents, setCurrents, currentsState, shaftDensityAt } from './src/currents.js'
-import { initUI, updateUI } from './src/ui.js'
+import { initUI, updateUI, revealUI } from './src/ui.js'
 import { initHotspots, updateHotspots } from './src/hotspots.js'
+import { initSound, startWithEntrance, updateSound, playCameraSound, soundState } from './src/sound.js'
+import { showIntro } from './src/intro.js'
 
 startPolling()
-initUI()
+
+// Listening tests (dev server only) — change sound settings from the address
+// bar, combine with &:
+//   ?camdb=-6            camera sound level (dB)
+//   ?fxclean=-10         Mix effects 2 + 3 level in clean air (dB; 0 = full)
+//   ?proximity=reverse   swap far / close (close = the far room, far = dry)
+//   ?tape=polluted       (default) slows only when the air is polluted, down to 0.7×
+//   ?tape=full           slows with adaptation in any air, down to 0.7×
+//   ?tape=small          like full, half as deep: down to 0.85×
+//   ?tape=off            never slows (pitch + speed stay as in Ableton); also ?state=off
+//   ?mobilesound=on      sound on a phone / tablet too (for testing; off by default)
+if (import.meta.env.DEV) {
+  const q = new URLSearchParams(location.search)
+  const num = k => (q.get(k) !== null && isFinite(q.get(k))) ? Number(q.get(k)) : null
+  if (num('camdb') !== null) SOUND.camera.gainDb = num('camdb')
+  if (num('fxclean') !== null) for (const L of Object.values(SOUND.layers)) if ('cleanDb' in L) L.cleanDb = num('fxclean')
+  if (q.get('proximity') === 'reverse') {
+    const { far, close } = SOUND.proximity
+    SOUND.proximity.far = close
+    SOUND.proximity.close = far
+  }
+  const tape = q.get('tape') || (q.get('state') === 'off' ? 'off' : null)
+  if (tape === 'full' || tape === 'small') SOUND.state.gate = null
+  if (tape === 'small')    SOUND.state.minRate = 0.85
+  if (tape === 'off')      SOUND.state.minRate = 1
+  if (q.get('mobilesound') === 'on') SOUND.mobile = true
+  const used = ['camdb', 'fxclean', 'proximity', 'state', 'tape', 'mobilesound'].filter(k => q.has(k)).map(k => `${k}=${q.get(k)}`)
+  if (used.length) console.info('Sound test settings:', used.join(' · '))
+}
+
+initSound()                       // starts loading + decoding; plays nothing before the click
+initUI({ preEntry: true })
+
+// ── OPENING ─────────────────────────────────────────────────────────────────
+// start screen → (sound on) the entrance plays, the whole mix enters right
+// after it; the camera, the HUD and the camera sound unlock as the mix enters.
+// Entering without sound unlocks at once.
+setInteractive(false)
+const unlock = () => { setInteractive(true); revealUI() }
+showIntro({
+  onEnter: async withSound => {
+    if (!withSound) return unlock()
+    const delay = await startWithEntrance()
+    setTimeout(unlock, delay * 1000)
+  },
+})
+onCameraGesture(() => playCameraSound())
 // initUI()        // TEMP hidden
 // initHotspots(camera, renderer.domElement)  // TEMP hidden
 particles.visible = true
@@ -44,6 +92,22 @@ if (import.meta.env.DEV) {
   // Stage 5 light paths & particle currents: ?currents=A|B|C|ALL
   const currents = (new URLSearchParams(location.search).get('currents') || '').toUpperCase()
   if (CURRENTS_PRESETS[currents]) setCurrents(CURRENTS_PRESETS[currents])
+
+  // sound: window.__sound() in the console; ?sound=debug shows a live readout
+  window.__sound = soundState
+  if (new URLSearchParams(location.search).get('sound') === 'debug') {
+    const pre = document.createElement('pre')
+    pre.style.cssText = 'position:fixed;left:12px;bottom:12px;margin:0;z-index:30;font:10px/1.35 ui-monospace,monospace;color:#9fb3c8;background:rgba(0,0,0,.55);padding:8px 10px;pointer-events:none'
+    document.body.appendChild(pre)
+    setInterval(() => {
+      const st = soundState()
+      if (!st) return
+      const { levels, events, ...rest } = st
+      pre.textContent = Object.entries(rest).map(([k, v]) => `${k.padEnd(10)} ${v}`).join('\n') +
+        '\n\nlevels\n' + Object.entries(levels).map(([k, v]) => `  ${k.padEnd(13)} ${v.toFixed(2)} ${'▮'.repeat(Math.round(v * 10))}`).join('\n') +
+        '\n\nnext event (musical s)\n' + Object.entries(events).map(([k, v]) => `  ${k.padEnd(13)} ${v}`).join('\n')
+    }, 250)
+  }
 }
 
 // ── TIME ────────────────────────────────────────────────────────────────────
@@ -191,6 +255,10 @@ function animate(now) {
 
   updateControls(dt)
   updateApproach(dt, membraneInner)
+
+  // sound: layers follow the same smoothed data and adaptation as the visuals;
+  // the camera's distance to the membrane sets the acoustics
+  updateSound({ air: airData, sensitivity, proximity: getProximity() })
 
   // camera in the organism's own space (subsurface material parallax)
   organism.updateMatrixWorld()
