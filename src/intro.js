@@ -32,8 +32,17 @@ const CSS = `
 #dd-intro .dd-sub {
   font-size: 11px;
   letter-spacing: 0.06em;
-  opacity: 0.45;
+  text-align: center;
+  opacity: 0.6;
   margin-top: -12px;
+}
+#dd-intro .dd-credits {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  line-height: 1.8;
+  text-align: center;
+  opacity: 0.5;
+  margin-top: 22px;
 }
 #dd-intro .dd-actions {
   display: flex;
@@ -96,6 +105,10 @@ export function showIntro({ onEnter }) {
           ? `<button class="dd-enter" data-sound="1">Enter &nbsp;·&nbsp; sound on</button>
              <button class="dd-silent" data-sound="0">enter without sound</button>`
           : `<button class="dd-enter" data-sound="0">Enter</button>`}
+      </div>
+      <div class="dd-credits">
+        <div>A work by Sofiia Privét</div>
+        <div>Music &amp; sound design by Sonja Sonja</div>
       </div>
       <div class="dd-status">${withSound ? 'best with headphones' : ''}</div>
     </div>

@@ -36,16 +36,24 @@ window.addEventListener('resize', () => {
 })
 
 const keys = new Set()
+const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
 window.addEventListener('keydown', e => {
-  if (e.key.startsWith('Arrow')) e.preventDefault()
+  if (!ARROWS.includes(e.key)) return
+  e.preventDefault()
+  if (!interactive) return
+  // one movement = one gesture: holding a key, or adding a second arrow to it,
+  // doesn't start a new one
+  const moving = keys.size > 0
   keys.add(e.key)
+  if (!moving) emitGesture('keys')
 })
 window.addEventListener('keyup', e => keys.delete(e.key))
+window.addEventListener('blur', () => keys.clear())   // no keyup arrives once the window loses focus
 
 // ── INTERACTION GATE + GESTURES ──────────────────────────────────────────
 // The camera stays still until the opening has played (main.js unlocks it
-// when the mix enters). Drag and zoom gestures are reported once at their
-// start — the camera sound plays on them (arrow keys don't trigger it).
+// when the mix enters). Drag, zoom and arrow-key gestures are reported once at
+// their start — the camera sound plays on them.
 let interactive = true
 const gestureListeners = new Set()
 
@@ -81,10 +89,12 @@ export function applyKeyRotation(dt) {
   _offset.subVectors(camera.position, controls.target)
   _sph.setFromVector3(_offset)
 
-  if (keys.has('ArrowLeft'))  _sph.theta -= step
-  if (keys.has('ArrowRight')) _sph.theta += step
-  if (keys.has('ArrowUp'))    _sph.phi    = Math.max(controls.minPolarAngle, _sph.phi - step)
-  if (keys.has('ArrowDown'))  _sph.phi    = Math.min(controls.maxPolarAngle, _sph.phi + step)
+  // the view turns the way the arrow points (the viewer is inside the organism,
+  // so the camera itself swings the other way) — same directions as dragging
+  if (keys.has('ArrowLeft'))  _sph.theta += step
+  if (keys.has('ArrowRight')) _sph.theta -= step
+  if (keys.has('ArrowUp'))    _sph.phi    = Math.min(controls.maxPolarAngle, _sph.phi + step)
+  if (keys.has('ArrowDown'))  _sph.phi    = Math.max(controls.minPolarAngle, _sph.phi - step)
 
   _sph.radius = CAMERA.radius
   camera.position.copy(controls.target).add(_offset.setFromSpherical(_sph))
